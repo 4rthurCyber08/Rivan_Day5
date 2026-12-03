@@ -1,9 +1,6 @@
 
 # Dynamic Multipoint VPN
 
-![DMVPN](img/DMVPN.png)
-
-
 &nbsp;
 ---
 &nbsp;
