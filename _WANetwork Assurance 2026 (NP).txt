@@ -1,1 +1,2558 @@
 
+# Dynamic Multipoint VPN
+
+![DMVPN](img/DMVPN.png)
+
+
+&nbsp;
+---
+&nbsp;
+
+
+## Setup
+`VMWare` > `Edit` > `Virtual Network Editor`  
+
+<br>
+
+Add/Edit the following VMNets:  
+
+| VMNet 2    |               |
+| ---        | ---           |
+| VMNet Info | Host-only     |
+| IP address | 192.168.102.0 |
+| Net Mask   | 255.255.255.0 |
+| DHCP       | Unchecked     | 
+
+<br>
+
+| VMNet 3    |               |
+| ---        | ---           |
+| VMNet Info | Host-only     |
+| IP address | 192.168.103.0 |
+| Net Mask   | 255.255.255.0 |
+| DHCP       | Unchecked     | 
+
+<br>
+
+| VMNet 4    |               |
+| ---        | ---           |
+| VMNet Info | Host-only     |
+| IP address | 192.168.104.0 |
+| Net Mask   | 255.255.255.0 |
+| DHCP       | Unchecked     | 
+
+<br>
+
+| VMNet 5    |               |
+| ---        | ---           |
+| VMNet Info | Host-only     |
+| IP address | 192.168.105.0 |
+| Net Mask   | 255.255.255.0 |
+| DHCP       | Unchecked     | 
+
+<br>
+
+| VMNet 6    |               |
+| ---        | ---           |
+| VMNet Info | Host-only     |
+| IP address | 192.168.106.0 |
+| Net Mask   | 255.255.255.0 |
+| DHCP       | Unchecked     | 
+
+<br>
+
+| VMNet 8    |               |
+| ---        | ---           |
+| VMNet Info | NAT           |
+| IP address | 208.8.8.0     |
+| Net Mask   | 255.255.255.0 |
+| DHCP       | Unchecked     | 	
+
+<br>
+
+| VMNet 15   |               |
+| ---        | ---           |
+| VMNet Info | Host-only     |
+| IP address | 10.255.10.0   |
+| Net Mask   | 255.255.255.0 |
+| DHCP       | Checked       | 
+
+<br>
+
+| VMNet 16   |                 |
+| ---        | ---             |
+| VMNet Info | Host-only       |
+| IP address | 10.69.255.0     |
+| Net Mask   | 255.255.255.248 |
+| DHCP       | Checked         | 
+
+
+&nbsp;
+---
+&nbsp;
+
+
+## PRECONFIGS
+- Windows Server
+- VPNSec Lab
+
+~~~
+!@WinVM-cmd
+route add 172.16.29.0 mask 255.255.255.0 10.69.255.6
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### BGP
+
+| ISP | ASN   |
+| --- | ---   |
+| I1  | 1     |
+| I2  | 2     |
+| I3  | 3     |
+| Ex  | 12345 |
+
+
+~~~
+!@I1
+conf t
+ no router bgp 1
+ router bgp 1
+  bgp log-neighbor-changes
+  neighbor 12.1.2.2 remote-as 2
+  neighbor 13.1.3.3 remote-as 3
+  neighbor 1.10.1.10 remote-as 12345
+  neighbor 3.30.3.30 remote-as 12345
+  address-family ipv4
+   neighbor 12.1.2.2 activate
+   neighbor 13.1.3.3 activate
+   neighbor 1.10.1.10 activate
+   neighbor 3.30.3.30 activate
+   neighbor 1.10.1.10 as-override
+   neighbor 3.30.3.30 as-override
+   network 12.1.2.0 mask 255.255.255.0
+   network 13.1.3.0 mask 255.255.255.0
+   network 1.10.1.0 mask 255.255.255.0
+   network 3.30.3.0 mask 255.255.255.0
+   network 8.8.8.8 mask 255.255.255.255
+   end
+~~~
+
+<br>
+
+~~~
+!@I2
+conf t
+ no router bgp 2
+ router bgp 2
+  bgp log-neighbor-changes
+  neighbor 12.1.2.1 remote-as 1
+  neighbor 2.20.2.20 remote-as 12345
+  neighbor 5.50.5.50 remote-as 12345
+  address-family ipv4
+   neighbor 12.1.2.1 activate
+   neighbor 2.20.2.20 activate
+   neighbor 2.20.2.20 as-override
+   neighbor 5.50.5.50 activate
+   neighbor 5.50.5.50 as-override
+   network 12.1.2.0 mask 255.255.255.0
+   network 2.20.2.0 mask 255.255.255.0
+   network 5.50.5.0 mask 255.255.255.0
+   end   
+~~~
+
+<br>
+
+~~~
+!@I3
+conf t
+ no router bgp 3
+ router bgp 3
+  bgp log-neighbor-changes
+  neighbor 13.1.3.1 remote-as 1
+  neighbor 4.40.4.40 remote-as 12345
+  address-family ipv4
+   neighbor 13.1.3.1 activate
+   neighbor 4.40.4.40 activate
+   neighbor 4.40.4.40 as-override
+   network 13.1.3.0 mask 255.255.255.0 
+   network 4.40.4.0 mask 255.255.255.0
+   end
+~~~
+
+<br>
+
+~~~
+!@E1
+conf t
+ int lo0
+  ip add 1.1.1.1 255.255.255.255
+ no router bgp 12345
+ router bgp 12345
+  bgp log-neighbor-changes
+  neighbor 1.10.1.1 remote-as 1
+  address-family ipv4
+   neighbor 1.10.1.1 activate
+   network 1.10.1.0 mask 255.255.255.0
+   network 1.1.1.1 mask 255.255.255.255
+ !
+ ip access-list extended NAT
+  permit ip 10.1.1.0 0.0.0.3 any
+ !
+ int e0/1
+  ip nat outside
+ int e0/0
+  ip nat inside
+ !
+ ip nat inside source list NAT int e0/1 overload
+ end
+~~~
+
+<br>
+
+~~~
+!@E2
+conf t
+ no router bgp 12345
+ router bgp 12345
+  bgp log-neighbor-changes
+  neighbor 2.20.2.2 remote-as 2
+  address-family ipv4
+   neighbor 2.20.2.2 activate
+   network 2.20.2.0 mask 255.255.255.0
+ !
+ ip access-list extended NAT
+  permit ip 10.2.2.0 0.0.0.3 any
+ !
+ int e0/1
+  ip nat outside
+ int e0/0
+  ip nat inside
+ !
+ ip nat inside source list NAT int e0/1 overload
+ end
+~~~
+
+<br>
+
+~~~
+!@E3
+conf t
+ no router bgp 12345
+ router bgp 12345
+  bgp log-neighbor-changes
+  neighbor 3.30.3.1 remote-as 1
+  address-family ipv4
+   neighbor 3.30.3.1 activate
+   network 3.30.3.0 mask 255.255.255.0
+ !
+ ip access-list extended NAT
+  permit ip 192.168.3.0 0.0.0.255 any
+ !
+ int e0/1
+  ip nat outside
+ int e0/0
+  ip nat inside
+ !
+ ip nat inside source list NAT int e0/1 overload
+ end
+~~~
+
+<br>
+
+~~~
+!@E4
+conf t
+ no router bgp 12345
+ router bgp 12345
+  bgp log-neighbor-changes
+  neighbor 4.40.4.3 remote-as 3
+  address-family ipv4
+   neighbor 4.40.4.3 activate
+   network 4.40.4.0 mask 255.255.255.0
+ !
+ ip access-list extended NAT
+  permit ip 192.168.4.0 0.0.0.255 any
+ !
+ int e0/1
+  ip nat outside
+ int e0/0
+  ip nat inside
+ !
+ ip nat inside source list NAT int e0/1 overload
+ end
+~~~
+
+<br>
+
+~~~
+!@E5
+conf t
+ no router bgp 12345
+ router bgp 12345
+  bgp log-neighbor-changes
+  neighbor 5.50.5.2 remote-as 2
+  address-family ipv4
+   neighbor 5.50.5.2 activate
+   network 5.50.5.0 mask 255.255.255.0
+ !
+ ip access-list extended NAT
+  permit ip 192.168.5.0 0.0.0.255 any
+ !
+ int e0/1
+  ip nat outside
+ int e0/0
+  ip nat inside
+ !
+ ip nat inside source list NAT int e0/1 overload
+ end
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+__Phase 1 (IKEv2) & Phase 2 (IPSec)__
+- Encryption
+- Integrity
+- DH
+
+<br>
+
+__Tunnel Properties__
+- IP
+- Source Interface
+- Destination Peer IP
+- Remote Subnets
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### PHASE 1 - IKEv2
+
+__HUB__
+~~~
+!@E1,E2
+conf t
+ crypto ikev2 proposal PROP1
+  encr aes-cbc-256
+  integrity sha256
+  group 14
+ !
+ crypto ikev2 policy IKEV2-POL1
+  proposal PROP1
+ !
+ crypto ikev2 keyring KEY1
+ !
+ crypto ikev2 profile IKEV2-PROF1
+  keyring local KEY1
+  lifetime 86400
+  end
+~~~
+
+<br>
+
+__SPOKES__
+~~~
+!@E3,E4,E5
+conf t
+ crypto ikev2 proposal PROP1
+  encr aes-cbc-256
+  integrity sha256
+  group 14
+ !
+ crypto ikev2 policy IKEV2-POL1
+  proposal PROP1
+ !
+ crypto ikev2 keyring KEY1
+  peer HUB1
+   address 1.10.1.10 255.255.255.255
+   pre-shared-key C1sc0123
+ !
+ crypto ikev2 profile IKEV2-PROF1
+  match identity remote address 1.10.1.10
+  authentication remote pre-share
+  authentication local pre-share
+  keyring local KEY1
+  lifetime 86400
+  end
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### PHASE 2 - IPSec
+~~~
+!@E1,E2,E3,E4,E5
+conf t
+ crypto ipsec transform-set TS1 esp-aes 256 esp-sha256-hmac
+  mode tunnel
+ !
+ crypto ipsec profile IPSEC-PROF1
+  set transform-set TS1
+  set ikev2-profile IKEV2-PROF1
+  set pfs group14
+  end
+~~~
+
+<br>
+
+~~~
+!@E1
+conf t
+ int tunnel0
+  ip add 172.16.1.254 255.255.255.0
+  tunnel mode gre multipoint
+  tunnel source e0/1
+  tunnel protection ipsec profile IPSEC-PROF1
+  tunnel destination
+ !
+ no ip access-list extended NAT
+ ip access-list extended NAT
+  deny ip host 10.1.1.1 host 10.2.2.1
+  deny ip host 10.1.1.1 192.168.3.0 0.0.0.255
+  deny ip host 10.1.1.1 192.168.4.0 0.0.0.255
+  deny ip host 10.1.1.1 192.168.5.0 0.0.0.255
+  permit ip 10.1.1.0 0.0.0.3 any
+  end
+~~~
+
+<br>
+
+~~~
+!@E2
+conf t
+ int tunnel0
+  ip add 172.16.1.253 255.255.255.0
+  tunnel mode gre multipoint
+  tunnel source e0/1
+  tunnel protection ipsec profile IPSEC-PROF1
+  tunnel destination
+ !
+ no ip access-list extended NAT
+ ip access-list extended NAT
+  deny ip host 10.2.2.1 host 10.1.1.1
+  deny ip host 10.2.2.1 192.168.3.0 0.0.0.255
+  deny ip host 10.2.2.1 192.168.4.0 0.0.0.255
+  deny ip host 10.2.2.1 192.168.5.0 0.0.0.255
+  permit ip 10.2.2.0 0.0.0.3 any
+  end
+~~~
+
+<br>
+
+~~~
+!@E3
+conf t
+ int tunnel0
+  ip add 172.16.1.3 255.255.255.0
+  tunnel mode gre multipoint
+  tunnel source e0/1
+  tunnel protection ipsec profile IPSEC-PROF1
+  tunnel destination
+!
+ no ip access-list extended NAT
+ ip access-list extended NAT
+  deny ip host 192.168.3.101 host 10.1.1.1
+  deny ip host 192.168.3.101 host 10.2.2.1
+  deny ip host 192.168.3.101 192.168.4.0 0.0.0.255
+  deny ip host 192.168.3.101 192.168.5.0 0.0.0.255
+  permit ip 192.168.3.0 0.0.0.255 any
+  end
+~~~
+
+<br>
+
+~~~
+!@E4
+conf t
+ int tunnel0
+  ip add 172.16.1.4 255.255.255.0
+  tunnel mode gre multipoint
+  tunnel source e0/1
+  tunnel protection ipsec profile IPSEC-PROF1
+  tunnel destination
+ !
+ no ip access-list extended NAT
+ ip access-list extended NAT
+  deny ip host 192.168.4.101 host 10.1.1.1
+  deny ip host 192.168.4.101 host 10.2.2.1
+  deny ip host 192.168.4.101 192.168.3.0 0.0.0.255
+  deny ip host 192.168.4.101 192.168.5.0 0.0.0.255
+  permit ip 192.168.4.0 0.0.0.255 any
+  end
+~~~
+
+<br>
+
+~~~
+!@E5
+conf t
+ int tunnel0
+  ip add 172.16.1.5 255.255.255.0
+  tunnel mode gre multipoint
+  tunnel source e0/1
+  tunnel protection ipsec profile IPSEC-PROF1
+  tunnel destination
+ !
+ no ip access-list extended NAT
+ ip access-list extended NAT
+  deny ip host 192.168.5.101 host 10.1.1.1
+  deny ip host 192.168.5.101 host 10.2.2.1
+  deny ip host 192.168.5.101 192.168.3.0 0.0.0.255
+  deny ip host 192.168.5.101 192.168.4.0 0.0.0.255
+  permit ip 192.168.5.0 0.0.0.255 any
+  end
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Routing : EIGRP
+
+~~~
+!@E1
+conf t
+ router eigrp 100
+  network 10.1.1.0 0.0.0.3
+  network 172.16.1.0 0.0.0.255
+  end
+~~~
+
+<br>
+
+~~~
+!@S1
+conf t
+ ip route 0.0.0.0 0.0.0.0 10.1.1.2
+ end
+~~~
+
+<br>
+
+~~~
+!@E2
+conf t
+ router eigrp 100
+  network 10.2.2.0 0.0.0.3
+  network 172.16.1.0 0.0.0.255
+  end
+~~~
+
+<br>
+
+~~~
+!@S2
+conf t
+ ip route 0.0.0.0 0.0.0.0 10.2.2.2
+ end
+~~~
+
+<br>
+
+~~~
+!@E3
+conf t
+ router eigrp 100
+  network 192.168.3.0 0.0.0.255
+  network 172.16.1.0 0.0.0.255
+  end
+~~~
+
+<br>
+
+~~~
+!@P1
+conf t
+ ip route 0.0.0.0 0.0.0.0 192.168.3.3
+ end
+~~~
+
+<br>
+
+~~~
+!@E4
+conf t
+ router eigrp 100
+  network 192.168.4.0 0.0.0.255
+  network 172.16.1.0 0.0.0.255
+  end
+~~~
+
+<br>
+
+~~~
+!@P2
+conf t
+ ip route 0.0.0.0 0.0.0.0 192.168.4.4
+ end
+~~~
+
+<br>
+
+~~~
+!@E5
+conf t
+ router eigrp 100
+  network 192.168.5.0 0.0.0.255
+  network 172.16.1.0 0.0.0.255
+  end
+~~~
+
+<br>
+
+~~~
+!@P3
+conf t
+ ip route 0.0.0.0 0.0.0.0 192.168.5.5
+ end
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### Routing: OSPF
+
+~~~
+!@E1
+conf t
+ router ospf 1
+  network 10.1.1.0 0.0.0.3 area 0
+  network 172.16.1.0 0.0.0.255 area 0
+ !
+ int tunnel0
+  ip ospf network point-to-multipoint
+  end
+~~~
+
+<br>
+
+~~~
+!@S1
+conf t
+ ip route 0.0.0.0 0.0.0.0 10.1.1.2
+ end
+~~~
+
+<br>
+
+~~~
+!@E2
+conf t
+ router ospf 1 
+  network 10.2.2.0 0.0.0.3 area 0
+  network 172.16.1.0 0.0.0.255 area 0
+ !
+ int tunnel0
+  ip ospf network point-to-multipoint
+  end
+~~~
+
+<br>
+
+~~~
+!@S2
+conf t
+ ip route 0.0.0.0 0.0.0.0 10.2.2.2
+ end
+~~~
+
+<br>
+
+~~~
+!@E3
+conf t
+ router ospf 1
+  network 192.168.3.0 0.0.0.255 area 0
+  network 172.16.1.0 0.0.0.255 area 0
+ int tunnel0
+  ip ospf network point-to-multipoint
+  end
+~~~
+
+<br>
+
+~~~
+!@P1
+conf t
+ ip route 0.0.0.0 0.0.0.0 192.168.3.3
+ end
+~~~
+
+<br>
+
+~~~
+!@E4
+conf t
+ router ospf 1
+  network 192.168.4.0 0.0.0.255 area 0
+  network 172.16.1.0 0.0.0.255 area 0
+ int tunnel0
+  ip ospf network point-to-multipoint
+  end
+~~~
+
+<br>
+
+~~~
+!@P2
+conf t
+ ip route 0.0.0.0 0.0.0.0 192.168.4.4
+ end
+~~~
+
+<br>
+
+~~~
+!@E5
+conf t
+ router ospf 1
+  network 192.168.5.0 0.0.0.255 area 0
+  network 172.16.1.0 0.0.0.255 area 0
+ int tunnel0
+  ip ospf network point-to-multipoint
+  end
+~~~
+
+<br>
+
+~~~
+!@P3
+conf t
+ ip route 0.0.0.0 0.0.0.0 192.168.5.5
+ end
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### Exercise: Verify and TShoot the DMVPN Configurations
+~~~
+!@P1
+traceroute 192.168.5.103
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### Tunnel Settings
+
+1. MTU Adjustment
+- MTU defines the absolute largest packet size an interface can forward. If a packet exceeds this size, the router must either fragment it or drop it (if the Don't Fragment bit is set).
+
+*Lower the MTU on the tunnel interface to account for the ~50-70 bytes of IPsec overhead.*
+
+<br>
+
+2. TCP MSS Clamping
+- TCP MSS (Maximum Segment Size) clamping is a proactive fix. When a user establishes a TCP connection (like HTTPS or SSH), the router intercepts the handshake and artificially lowers the requested packet size.
+
+*The router edits the TCP SYN packet. It tells both computers, "Do not send packets larger than X bytes because this path has a VPN."*
+
+~~~
+!@E1,E2,E3,E4,E5
+conf t
+ int tun0
+  ip mtu 1400
+  ip tcp adjust-mss 1360
+  bandwidth 100000
+  delay 1000
+  end
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+3. IPSec VPN Prefragmentation
+- Pre-fragmentation for IPsec VPNs operates in IPsec tunnel mode and IPsec tunnel mode with GRE, but not with IPsec transport mode.   
+
+*Pre-fragmentation is a reactive fix for packets that are already too big for the VPN tunnel, especially non-TCP traffic that MSS clamping cannot touch.*  
+
+When a large UDP packet arrives, the router splits it into smaller cleartext pieces before wrapping them in IPsec. The receiving router can decrypt each piece immediately in hardware without waiting to reassemble them.  
+ 
+~~~
+!@E1,E2,E3,E4,E5
+conf t
+ crypto ipsec transform-set TS1 esp-aes 256 esp-sha256-hmac
+  mode tunnel
+ crypto ipsec transform-set TS2 esp-gcm 256
+  mode tunnel
+ crypto ipsec fragmentation before-encryption
+ end
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+# DMVPN : Certificate Auth
+
+### STEP 1 - Setup WinServer
+
+| NetAdapter  | VMNet   | IP Address        | 
+| ---         | ---     | ---               |
+| 1           | NAT     | 208.8.8.8     /24 |
+| 2           | VMNet2  | 192.168.102.8 /24 |
+| 3           | VMNet16 | 10.69.255.4   /29 |
+
+<br>
+
+&nbsp;
+---
+&nbsp;
+
+
+### STEP 2 - Install Active Directory Domains and Services
+Create a Service Account:
+- Active Directory and Users and Computers
+
+| New User    |              |
+| ---         | ---          |
+| User Name   | ca           |
+| Full Name   | CERTAUTH     |
+| Password    | C1sc0123     |
+| Pass Policy | Never Expire |
+| Member of   | IIS_IUSRS    |
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### STEP 3 - Install Active Directory Certificate Services
+
+Afterwards, install ADCS Add-Ons:
+- Certificate Enrollment Policy Web Service  
+- Certificate Enrollment Web Service         
+- Certificate Authority Web Enrollment
+- Network Device Enrollment Service
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### STEP 4 - Configure Certificates on Cisco
+__TRUSTPOINTS__
+~~~
+!@E1
+conf t
+ crypto key generate rsa modulus 2048 label CERTKEY
+ !
+ crypto pki trustpoint CCNPTRUST
+  enrollment url http://10.69.255.4/certsrv/mscep/mscep.dll
+  serial-number
+  fqdn e1.ccnp#$34T#.com
+  ip-address 1.10.1.10
+  subject-name CN=E1,OU=HQ,O=RIVANCORP,L=MANILA,ST=NCR,C=PH
+  subject-alt-name e1.ccnp#$34T#.com
+  revocation-check none
+  source interface e3/0
+  rsakeypair CERTKEY
+  vrf MANAGEMENT
+  exit
+ !
+ crypto pki authenticate CCNPTRUST
+~~~
+
+<br>
+
+~~~
+!@E2
+conf t
+ crypto key generate rsa modulus 2048 label CERTKEY
+ !
+ crypto pki trustpoint CCNPTRUST
+  enrollment url http://10.69.255.4/certsrv/mscep/mscep.dll
+  serial-number
+  fqdn e2.ccnp#$34T#.com
+  ip-address 2.20.2.20
+  subject-name CN=E2,OU=HQ,O=RIVANCORP,L=MARIKINA,ST=NCR,C=PH
+  subject-alt-name e2.ccnp#$34T#.com
+  revocation-check none
+  source interface e3/0
+  rsakeypair CERTKEY
+  vrf MANAGEMENT
+  exit
+ !
+ crypto pki authenticate CCNPTRUST
+~~~
+
+<br>
+
+~~~
+!@E3
+conf t
+ crypto key generate rsa modulus 2048 label CERTKEY
+ !
+ crypto pki trustpoint CCNPTRUST
+  enrollment url http://10.69.255.4/certsrv/mscep/mscep.dll
+  serial-number
+  fqdn e3.ccnp#$34T#.com
+  ip-address 3.30.3.30
+  subject-name CN=E3,OU=BRANCH3,O=RIVANCORP,L=MAKATI,ST=NCR,C=PH
+  subject-alt-name e3.ccnp#$34T#.com
+  revocation-check none
+  source interface e3/0
+  rsakeypair CERTKEY
+  vrf MANAGEMENT
+  exit
+ !
+ crypto pki authenticate CCNPTRUST
+~~~
+
+<br>
+
+~~~
+!@E4
+conf t
+ crypto key generate rsa modulus 2048 label CERTKEY
+ !
+ crypto pki trustpoint CCNPTRUST
+  enrollment url http://10.69.255.4/certsrv/mscep/mscep.dll
+  serial-number
+  fqdn e4.ccnp#$34T#.com
+  ip-address 4.40.4.40
+  subject-name CN=E4,OU=BRANCH4,O=RIVANCORP,L=TOKYO,ST=KANTO,C=JP
+  subject-alt-name e4.ccnp#$34T#.com
+  revocation-check none
+  source interface e3/0
+  rsakeypair CERTKEY
+  vrf MANAGEMENT
+  exit
+ !
+ crypto pki authenticate CCNPTRUST
+~~~
+
+<br>
+
+~~~
+!@E5
+conf t
+ crypto key generate rsa modulus 2048 label CERTKEY
+ !
+ crypto pki trustpoint CCNPTRUST
+  enrollment url http://10.69.255.4/certsrv/mscep/mscep.dll
+  serial-number
+  fqdn e5.ccnp#$34T#.com
+  ip-address 5.50.5.50
+  subject-name CN=E5,OU=BRANCH5,O=RIVANCORP,L=WS,ST=WASHINGTON,C=US
+  subject-alt-name e5.ccnp#$34T#.com
+  revocation-check none
+  source interface e3/0
+  rsakeypair CERTKEY
+  vrf MANAGEMENT
+  exit
+ !
+ crypto pki authenticate CCNPTRUST
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### STEP 6 - Access CA Web Enrollment
+
+http://10.69.255.4/certsrv/mscep/mscep.dll  
+
+
+<br>
+<br>
+
+Grab the Hash & Challenge Password    
+- Hash: ___________    
+- Pass: ___________  
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### STEP 7 - Enroll Network Devices
+
+~~~
+!@E1,E2,E3,E4,E5
+conf t
+ crypto pki enroll CCNPTRUST
+
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+# LISP
+
+| EID            | RLOC      | 
+| ---            | ---       |
+| 192.168.3.0/24 | 3.30.3.30 |
+| 192.168.4.0/24 | 4.40.4.40 |
+| 192.168.5.0/24 | 5.50.5.50 |
+
+
+~~~
+!@E1,E2,E3,E4,E5
+conf t
+ no int tunnel0
+ end
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+# FHRP
+
+### Setup 
+
+CSR1000v:
+  Name: R1 UTM-PH
+  
+  | NetAdapter   |        |
+  | ---          | ---    |
+  | NetAdapter   | NAT    |
+  | NetAdapter 2 | VMNet2 |
+  | NetAdapter 3 | VMNet3 |
+
+
+CSR1000v:
+  Name: R2 UTM-JP
+  
+  | NetAdapter   |        |
+  | ---          | ---    |
+  | NetAdapter   | NAT    |
+  | NetAdapter 2 | VMNet2 |
+  | NetAdapter 3 | VMNet3 |
+
+
+CSR1000v:
+  Name: R3 UTM-US
+  
+  | NetAdapter   |        |
+  | ---          | ---    |
+  | NetAdapter   | NAT    |
+  | NetAdapter 2 | VMNet2 |
+  | NetAdapter 3 | VMNet3 |
+  
+
+TinyCore (yvm.ova):
+  Name: P1 BLDG-PH
+  
+  | NetAdapter   |                    |
+  | ---          | ---                |
+  | NetAdapter   | VMNet3             |
+
+
+TinyCore (yvm.ova):
+  Name: P2 BLDG-JP
+  
+  | NetAdapter   |                    |
+  | ---          | ---                |
+  | NetAdapter   | VMNet3             |
+  
+
+TinyCore (yvm.ova):
+  Name: P3 BLDG-US
+  
+  | NetAdapter   |                    |
+  | ---          | ---                |
+  | NetAdapter   | VMNet3             |
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### PRECONFIGS
+
+~~~
+!@UTM-PH  R1
+conf t
+ hostname UTM-PH--R1
+ enable secret pass
+ service password-encryption
+ no logging cons
+ ip domain lookup
+ ip domain lookup source-interface G2
+ ip name-server 192.168.102.8
+ line vty 0 14
+  transport input all
+  password pass
+  login local
+  exec-timeout 0 0
+ int g1
+  ip add 208.8.8.11 255.255.255.0
+  ip nat outside
+  no shut
+ int g2
+  ip add 192.168.102.11 255.255.255.0
+  ip nat inside
+  no shut
+ int g3
+  ip add 192.168.103.11 255.255.255.0
+  ip nat inside
+  no shut
+ !
+ ip access-list extended NAT
+  permit ip 192.168.102.0 0.0.0.255 any
+  permit ip 192.168.103.0 0.0.0.255 any
+ !
+ ip nat inside source list NAT int g1 overload
+ !
+ username admin privilege 15 secret pass
+ ip http server
+ ip http secure-server
+ ip http authentication local
+ ip route 0.0.0.0 0.0.0.0 208.8.8.2
+ end
+wr
+!
+~~~
+
+<br>
+
+~~~
+!@UTM-JP  R2
+conf t
+ hostname UTM-JP--R2
+ enable secret pass
+ service password-encryption
+ no logging cons
+ ip domain lookup
+ ip domain lookup source-interface G2
+ ip name-server 192.168.102.8
+ line vty 0 14
+  transport input all
+  password pass
+  login local
+  exec-timeout 0 0
+ int g1
+  ip add 208.8.8.12 255.255.255.0
+  ip nat outside
+  no shut
+ int g2
+  ip add 192.168.102.12 255.255.255.0
+   ip nat inside
+  no shut
+ int g3
+  ip add 192.168.103.12 255.255.255.0
+  ip nat inside
+  no shut
+ !
+ ip access-list extended NAT
+  permit ip 192.168.102.0 0.0.0.255 any
+  permit ip 192.168.103.0 0.0.0.255 any
+ !
+ ip nat inside source list NAT int g1 overload
+ !
+ username admin privilege 15 secret pass
+ ip http server
+ ip http secure-server
+ ip http authentication local
+ ip route 0.0.0.0 0.0.0.0 208.8.8.2
+ end
+wr
+!
+~~~
+
+<br>
+
+~~~
+!@UTM-US  R3
+conf t
+ hostname UTM-US--R3
+ enable secret pass
+ service password-encryption
+ no logging cons
+ ip domain lookup
+ ip domain lookup source-interface G2
+ ip name-server 192.168.102.8
+ line vty 0 14
+  transport input all
+  password pass
+  login local
+  exec-timeout 0 0
+ int g1
+  ip add 208.8.8.13 255.255.255.0
+  ip nat outside
+  no shut
+ int g2
+  ip add 192.168.102.13 255.255.255.0
+  ip nat inside
+  no shut
+ int g3
+  ip add 192.168.103.13 255.255.255.0
+  ip nat inside
+  no shut
+ !
+ ip access-list extended NAT
+  permit ip 192.168.102.0 0.0.0.255 any
+  permit ip 192.168.103.0 0.0.0.255 any
+ !
+ ip nat inside source list NAT int g1 overload
+ !
+ username admin privilege 15 secret pass
+ ip http server
+ ip http secure-server
+ ip http authentication local
+ ip route 0.0.0.0 0.0.0.0 208.8.8.2
+ end
+wr
+!
+~~~
+
+<br>
+
+~~~
+!@BLDG-PH
+sudo su
+hostname BLDG-PH--PC1
+ifconfig eth0 192.168.103.101 netmask 255.255.255.0 up
+route add default gw 192.168.103.11
+ping 192.168.103.11
+~~~
+
+<br>
+
+~~~
+!@BLDG-JP
+sudo su
+hostname BLDG-JP--PC2
+ifconfig eth0 192.168.103.102 netmask 255.255.255.0 up
+route add default gw 192.168.103.12
+ping 192.168.103.12
+~~~
+
+<br>
+
+~~~
+!@BLDG-US
+sudo su
+hostname BLDG-US--PC3
+ifconfig eth0 192.168.103.103 netmask 255.255.255.0 up
+route add default gw 192.168.103.13
+ping 192.168.103.13
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+## HSRP
+
+~~~
+!@R1 (PRIMARY INTERNET)
+conf t
+ track 1 int gi 1 line-protocol
+ !
+ int gi 3
+  standby 10 ip 192.168.103.69
+  standby 10 preempt
+  standby 10 priority 120
+  standby 10 track 1 decrement 60
+  end
+show standby
+~~~
+
+~~~
+!@R2 (BACKUP)
+conf t
+ track 1 int gi 1 line-protocol
+ !
+ int gi 3
+  standby 10 ip 192.168.103.69
+  standby 10 preempt
+  standby 10 priority 110
+  standby 10 track 1 decrement 60
+  end
+show standby
+~~~
+
+~~~
+!@R3 (BACKUP of BACKUP / Last Resort)
+conf t
+ int gi 3
+  standby 10 ip 192.168.103.69
+  standby 10 priority 100
+  end
+show standby
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### HSRPv1 vs HSRPv2
+~~~
+!@R1 (PRIMARY INTERNET)
+conf t
+ track 1 int gi 1 line-protocol
+ !
+ int gi 3
+  no standby 10
+  standby version 2
+  standby 10 ip 192.168.103.69
+  standby 10 preempt
+  standby 10 priority 120
+  standby 10 track 1 decrement 60
+  end
+show standby
+~~~
+
+~~~
+!@R2 (BACKUP)
+conf t
+ track 1 int gi 1 line-protocol
+ !
+ int gi 3
+  no standby 10
+  standby version 2
+  standby 10 ip 192.168.103.69
+  standby 10 preempt
+  standby 10 priority 110
+  standby 10 track 1 decrement 60
+  end
+show standby
+~~~
+
+~~~
+!@R3 (BACKUP of BACKUP / Last Resort)
+conf t
+ int gi 3
+  no standby 10
+  standby version 2
+  standby 10 ip 192.168.103.69
+  standby 10 priority 100
+  end
+show standby
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### VRRP
+~~~
+!@R1 (PRIMARY INTERNET)
+conf t
+ track 2 int gi 1 line-protocol
+ !
+ int gi 3
+  no standby 10
+  vrrp 10 ip 192.168.103.69
+  vrrp 10 preempt
+  vrrp 10 priority 120
+  vrrp 10 track 1 decrement 60
+  end
+show vrrp
+~~~
+
+~~~
+!@R2 (BACKUP)
+conf t
+ track 1 int gi 1 line-protocol
+ !
+ int gi 3
+  no standby 10
+  vrrp 10 ip 192.168.103.69
+  vrrp 10 preempt
+  vrrp 10 priority 110
+  vrrp 10 track 1 decrement 60
+  end
+show vrrp
+~~~
+
+~~~
+!@R3 (BACKUP of BACKUP / Last Resort)
+conf t
+ int gi 3
+  no standby 10
+  vrrp 10 ip 192.168.103.69
+  vrrp 10 priority 100
+  end
+show vrrp
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### GLBP
+
+~~~
+!@R1 (PRIMARY INTERNET)
+conf t
+ track 3 int gi 1 line-protocol
+ !
+ int gi 3
+  no vrrp 10
+  glbp 10 ip 192.168.103.69
+  glbp 10 preempt
+  glbp 10 priority 120
+  glbp 10 load-balancing round-robin
+  glbp 10 weighting 120 lower 70 upper 100
+  glbp 10 weighting track 3 decrement 60
+  end
+show glbp
+~~~
+
+~~~
+!@R2 (BACKUP)
+conf t
+ track 3 int gi 1 line-protocol
+ !
+ int gi 3
+  no vrrp 10
+  glbp 10 ip 192.168.103.69
+  glbp 10 preempt
+  glbp 10 priority 110
+  glbp 10 load-balancing round-robin
+  glbp 10 weighting 120 lower 70 upper 100
+  glbp 10 weighting track 3 decrement 60
+  end
+show glbp
+~~~
+
+~~~
+!@R3 (BACKUP of BACKUP / Last Resort) 
+conf t
+ int gi 3
+  no vrrp 10
+  glbp 10 ip 192.168.103.69
+  glbp 10 preempt
+  glbp 10 priority 109
+  glbp 10 load-balancing round-robin
+  glbp 10 weighting 120 lower 70 upper 100
+  end
+show glbp
+~~~
+
+<br> 
+
+
+Verify Load Balancing:
+~~~
+!@PC1 - BLDG-PH
+sudo su
+route delete default gw 192.168.103.11
+route add default gw 192.168.103.69
+ping 8.8.8.8
+~~~
+
+~~~
+!@PC2 - BLDG-JP
+sudo su
+route delete default gw 192.168.103.12
+route add default gw 192.168.103.69
+ping 8.8.8.8
+~~~
+
+~~~
+!@PC3 - BLDG-US
+sudo su
+route delete default gw 192.168.103.13
+route add default gw 192.168.103.69
+ping 8.8.8.8
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+# FHRP with IP SLA
+
+__Using HSRP__
+~~~
+!@R1 (PRIMARY INTERNET)
+conf t
+ int gi 3
+  no glbp 10 ip 192.168.103.69
+  no glbp 10 priority 120
+  no glbp 10 preempt
+  no glbp 10 weighting
+  no glbp 10 weighting track 3
+  no standby 10
+  !
+  standby version 2
+  standby 10 ip 192.168.103.69
+  standby 10 preempt
+  standby 10 priority 120
+  !
+ no track 1
+ no track 2
+ no track 3
+  end
+show standby
+~~~
+
+~~~
+!@R2 (BACKUP)
+conf t
+ int gi 3
+  no glbp 10 ip 192.168.103.69
+  no glbp 10 priority 120
+  no glbp 10 preempt
+  no glbp 10 weighting
+  no glbp 10 weighting track 3
+  no standby 10
+  !
+  standby version 2
+  standby 10 ip 192.168.103.69
+  standby 10 preempt
+  standby 10 priority 110
+  !
+ no track 1
+ no track 2
+ no track 3
+ end
+show standby
+~~~
+
+~~~
+!@R3 (PRETEND INTERNET ACCESS)
+conf t
+ int gi 3
+  shutdown
+  !
+  no glbp 10 ip 192.168.103.69
+  no glbp 10 priority 120
+  no glbp 10 preempt
+  no glbp 10 weighting
+  no glbp 10 weighting track 3
+  no standby 10
+  !
+  no track 1
+  no track 2
+  no track 3
+  end
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+__Turn Off IP SLA__
+~~~
+!@R1,R2,R3
+conf t
+ no ip sla 1
+ no ip sla 2
+ no track 1
+ no track 2
+ no track 3
+ no track 4
+ end
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+## Quality of Service
+
+~~~
+!@UTM-PH  R1
+conf t
+ hostname UTM-PH--R1
+ enable secret pass
+ service password-encryption
+ no logging cons
+ ip domain lookup
+ ip domain lookup source-interface G1
+ ip name-server 8.8.8.8
+ line vty 0 14
+  transport input all
+  password pass
+  login local
+  exec-timeout 0 0
+ int g1
+  ip add 208.8.8.11 255.255.255.0
+  ip nat outside
+  no shut
+ int g2
+  ip add 192.168.102.11 255.255.255.0
+  ip nat inside
+  no shut
+ int g3
+  ip add 192.168.103.11 255.255.255.0
+  ip nat inside
+  no shut
+ !
+ ip access-list extended NAT
+  permit ip 192.168.102.0 0.0.0.255 any
+  permit ip 192.168.103.0 0.0.0.255 any
+ !
+ ip nat inside source list NAT int g1 overload
+ ip nat inside source static tcp 192.168.103.101 80 208.8.8.11 8081
+ ip nat inside source static tcp 192.168.103.102 80 208.8.8.11 8082
+ ip nat inside source static tcp 192.168.103.103 80 208.8.8.11 8083
+ !
+ username admin privilege 15 secret pass
+ ip http server
+ ip http secure-server
+ ip http authentication local
+ ip route 0.0.0.0 0.0.0.0 208.8.8.2
+ end
+wr
+!
+~~~
+
+<br>
+
+~~~
+!@PC-NOC
+sudo su
+hostname PH-NOC
+ifconfig eth0 192.168.103.101 netmask 255.255.255.0 up
+route add default gw 192.168.103.11
+ping 192.168.103.11
+~~~
+
+<br>
+
+~~~
+!@PC-SOC
+sudo su
+hostname PH-SOC
+ifconfig eth0 192.168.103.102 netmask 255.255.255.0 up
+route add default gw 192.168.103.11
+ping 192.168.103.11
+~~~
+
+<br>
+
+~~~
+!@PC-HR
+sudo su
+hostname PH-HR
+ifconfig eth0 192.168.103.103 netmask 255.255.255.0 up
+route add default gw 192.168.103.11
+ping 192.168.103.11
+~~~
+
+<br>
+
+~~~
+!@All PCs
+sudo su
+adduser admin
+> pass
+> pass
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### MARKING
+
+| PC  | QOS  |
+| --- | ---  |
+| NOC | AF41 |
+| SOC | AF33 |
+| HR  | CS2  |
+
+<br>
+
+AC-CM-PM-SP
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### POLICING & SHAPING
+
+__Download 5MB on PC__
+
+~~~
+!@R1-EDGE
+conf t
+ class-map match-any CM-NOC-TRAFFIC
+  match dscp AF41
+ class-map match-any CM-SOC-TRAFFIC
+  match dscp AF33
+ class-map match-any CM-HR-TRAFFIC
+  match dscp CS2
+  end
+~~~
+
+__REMOVE POLICY__
+~~~
+!@R1
+conf t
+ int g1
+  no service-policy output PM2
+  end
+~~~
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### 🎯 Exercise: Create a policy-map named PM3 to Shape/Police the ff: 
+
+| PC  | QOS  | KB/s |
+| --- | ---  | ---  |
+| NOC | AF41 | 50   |
+| SOC | AF33 | 30   |
+| HR  | CS2  | 20   |
+
+
+~~~
+!@R1-EDGE
+conf t
+ policy-map PM3
+  class CM-NOC-TRAFFIC
+   
+  class CM-SOC-TRAFFIC
+   
+  class CM-HR-TRAFFIC
+   
+  !
+  int g1
+   service-policy output PM3
+   end
+~~~
+
+
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### Exercise: Shape SSH Traffic from PCs
+
+~~~
+!@All PCs
+adduser admin
+> pass
+> pass
+~~~
+
+~~~
+!@R1
+conf t
+ ip nat inside source static tcp 192.168.103.101 22 208.8.8.11 2221
+ ip nat inside source static tcp 192.168.103.102 22 208.8.8.11 2222
+ ip nat inside source static tcp 192.168.103.103 22 208.8.8.11 2223
+ end
+~~~
+
+<br>
+<br>
+
+
+NOC = 1.5kB
+SOC = 1.25kB
+HR  = 1.12kB
+
+~~~
+!@R1
+conf t
+ class-map match-all CM-NOC-SSH
+  match dscp AF41
+  match protocol SSH
+ class-map match-all CM-SOC-SSH
+  match dscp AF33
+  match protocol SSH
+ class-map match-all CM-HR-SSH
+  match dscp CS2
+  match protocol SSH
+ !
+ no policy-map PM4
+ policy-map PM4
+  class CM-NOC-SSH
+   shape average 12000
+  class CM-SOC-SSH
+   shape average 10000
+  class CM-HR-SSH
+   shape average 9000
+  class class-default
+ !
+ int g1
+  no service-policy output PM4
+  service-policy output PM4
+  end
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### CONGESTION AVOIDANCE
+
+~~~
+!@R1-EDGE
+conf t
+ class-map match-all VIP
+  match dscp AF41 
+ class-map match-all NORMAL
+  match dscp AF33
+ class-map match-all SCAVENGE
+  match dscp CS2
+ !
+ NO policy-map PM5
+ policy-map PM5
+  class VIP
+   priority 640                
+  class NORMAL
+   shape average 400000
+   !
+   bandwidth 160               
+   random-detect dscp-based    
+   random-detect ecn           
+  class SCAVENGE
+   shape average 400000
+   !
+   bandwidth 80                 
+   random-detect dscp-based
+   random-detect ecn
+   !
+   random-detect dscp CS2 
+  class class-default
+   !
+ int g1
+  service-policy output PM5
+  end
+~~~
+
+
+<br>
+
+
+Drop Probobability for RED
+
+| DSCP | Min | Max |
+| ---  | --- | --- |
+| ALL   | 20  | 40  |
+
+
+
+<br>
+
+
+Drop Probobability for WRED
+
+| DSCP | Min | Max |
+| ---  | --- | --- |
+| EF   | 34  | 40  |
+| CS7  | 34  | 40  |
+| CS6  | 32  | 40  |
+| AF41 | 32  | 40  |
+| AF31 | 32  | 40  |
+| AF21 | 32  | 40  |
+| AF11 | 32  | 40  |
+| ---  | --- | --- |
+| CS5  | 30  | 40  |
+| CS4  | 28  | 40  |
+| CS3  | 26  | 40  |
+| AF42 | 28  | 40  |
+| AF32 | 28  | 40  |
+| AF22 | 28  | 40  |
+| AF12 | 28  | 40  |
+| ---  | --- | --- |
+| CS2  | 24  | 40  |
+| ---  | --- | --- |
+| AF43 | 24  | 40  |
+| AF33 | 24  | 40  |
+| AF23 | 24  | 40  |
+| AF13 | 24  | 40  |
+| ---  | --- | --- |
+| CS1  | 22  | 40  |
+| CS0  | 20  | 40  |
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### Exercise: Create a policy-map named PM6 and apply the ff QoS Mechanisms:
+- Prioritize traffic from HR, at least 60KB/s
+- Apply CBWFQ and reserve 30KB/s on both NOC & SOC
+- Make sure NOC & SOC does not exceed speeds beyond 40KB/s
+- The drop mechanism must be CBWFQ
+
+~~~
+!@R1-EDGE
+conf t
+ policy-map PM6
+  class CM-HR-TRAFFIC
+
+  class CM-NOC-TRAFFIC
+
+  class CM-SOC-TRAFFIC
+
+  !
+ int g1
+
+  end
+~~~
+
+
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+<br>
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+# Control Plane Policing
+
+### Prevent ICMP Overload
+
+~~~
+!@R1
+config t
+ no ip access-list extended PING
+ ip access-list extended PING
+  permit icmp any any
+ !
+ class-map CM-PING
+  match access-group name PING
+ !
+ no policy-map PM-PING
+ policy-map PM-PING
+  class CM-PING
+   police 8000 
+    conform-action transmit 
+	exceed-action drop
+ !
+ control-plane
+  service-policy input PM-PING
+  end
+sh policy-map control-plane
+~~~
+
+
+<br>
+
+
+~~~
+!@R1
+conf t
+ control-plane
+  no service-policy input PM-PING
+  end
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### Exercise: Rate-Limit the ff:
+
+| Service | Allowed bits/s   |
+| ---     | ---              |
+| SSH     | 32KB/s           |
+| TELNET  | 1KB/s            |
+| DAYTIME | Drop All Traffic |
+| FINGER  | Drop All Traffic |
+| HTTP    | 20KB/s           |
+| HTTPS   | 100KB/s          |
+
+~~~
+!@R1-EDGE
+conf t
+ service udp-small-servers
+ service tcp-small-servers
+ service finger
+ ip dns server
+ ip http server
+ ip http secure-server
+ end
+~~~
+
+
+<br>
+
+
+~~~
+!@R1
+config t
+ ip access-list extended ACL-SSH
+  permit tcp any any eq 22
+ ip access-list extended ACL-TELNET
+  permit tcp any any eq 23
+ ip access-list extended ACL-DAYTIME
+  permit tcp any any eq 13
+ ip access-list extended ACL-FINGER
+  permit tcp any any eq 79
+ ip access-list extended ACL-HTTP
+  permit tcp any any eq 80
+ ip access-list extended ACL-HTTPS
+  permit tcp any any eq 443
+ !
+ class-map match-all CM-SSH
+  match access-group name ACL-SSH
+ class-map match-all CM-TELNET
+  match access-group name ACL-TELNET
+ class-map match-all CM-DAYTIME
+  match access-group name ACL-DAYTIME
+ class-map match-all CM-FINGER
+  match access-group name ACL-FINGER
+ class-map match-all CM-HTTP
+  match access-group name ACL-HTTP
+ class-map match-all CM-HTTPS
+  match access-group name ACL-HTTPS
+ !
+ policy-map PM-COPP
+  class CM-SSH
+   police 
+    conform-action transmit
+    exceed-action transmit
+  class CM-TELNET
+   police
+    conform-action transmit
+    exceed-action drop
+  class CM-DAYTIME
+   police
+    conform-action drop 
+    exceed-action drop
+  class CM-FINGER
+   police
+    conform-action drop 
+    exceed-action drop
+  class CM-HTTP
+   police
+    conform-action drop 
+    exceed-action drop
+  class CM-HTTPS
+   police
+    conform-action transmit
+    exceed-action drop
+  end
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+### Lab Question:
+
+A network is configured with CoPP to protect the CORE router route processor for stability and DDoS protection.
+As a company, a class named class-default is preconfigured and must not be modified or deleted.
+
+Troubleshoot CoPP to resolve the issues introduced during the maintenance window to ensure that:
+
+1. Dynamic routing policies are under CoPP-CRITICAL are allowed only from the 10.10.x.x range.
+
+2. Telnet, SSH, and ping are under CoPP-IMPORTANT are allowed strictly to/from 10.10.x.x to the CORE router (Hint: you can verify using Loopback1).
+
+3. All devices ping (UDP) any CORE router interface successfully to/from the 10.10.x.x range and do not allow any other IP address.
+   NORMAL (Hint: Traceroute port range 33434 33464)
+
+
+~~~
+!@CORE
+conf t
+ hostname CORE
+ no logging cons
+ no ip domain lookup
+ line cons 0 
+  exec-timeout 0 0
+ int lo0
+  ip add 10.10.1.1 255.255.255.255
+ int e0/0
+  ip add 10.10.12.1 255.255.255.0
+  no shut
+ int e0/1
+  ip add 10.10.13.1 255.255.255.0
+  no shut
+ router eigrp 101
+  network 10.10.1.1 0.0.0.0
+  network 10.10.12.0 0.0.0.255
+  network 10.10.13.0 0.0.0.255
+  eigrp router-id 10.10.1.1
+  
+ class-map match-all CoPP-CRITICAL
+  match access-group 120
+ class-map match-all CoPP-NORMAL
+  match access-group 122
+ class-map match-all CoPP-IMPORTANT
+  match access-group 121
+ policy-map CoPP
+  class CoPP-CRITICAL
+   police 1000000 50000 50000 conform-action transmit exceed-action drop
+  class CoPP-IMPORTANT
+   police 100000 20000 20000 conform-action transmit exceed-action drop
+  class CoPP-NORMAL
+   police 64000 6400 64000 conform-action transmit exceed-action drop
+  class class-default
+   police 8000 1500 1500 conform-action drop exceed-action drop
+ access-list 120 remark *** ACL for CoPP-CRITICAL ***
+ access-list 121 remark *** ACL for CoPP-IMPORTANT ***
+ access-list 122 remark *** ACL for CoPP-NORMAL ***
+ control-plane
+  service-policy input CoPP
+  end
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+# Logging & Monitoring
+
+### Setup
+
+__IR-ElasticSys__
+| NetAdapter | VMNet   |
+| ---        | ---     |
+| 1          | NAT     |
+| 2          | VMNet 2 |
+
+
+__CSR1000v / R1__
+| NetAdapter | VMNet   |
+| ---        | ---     |
+| 1          | NAT     |
+| 2          | VMNet 2 |
+| 3          | VMNet 3 |
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+## Set the correct Time (REAL WORLD USE NTP)
+~~~
+!@IR-ElasticSys
+timedatectl set-timezone UTC
+timedatectl set-timezone Asia/Kuala_Lumpur
+date
+~~~
+
+
+~~~
+!@R1
+conf t
+ int g1
+  ip add 208.8.8.11 255.255.255.0 
+  no shut
+ ip route 0.0.0.0 0.0.0.0 208.8.8.2
+ ip name-server 8.8.8.8   1.1.1.1
+ !
+ int g2
+  ip add 192.168.102.11 255.255.255.0
+  no shut
+ int g3
+  ip add 192.168.103.11 255.255.255.0
+  no shut
+ !
+ ntp server 216.239.35.12
+ clock timezone PHT 8
+ end
+show clock
+show ntp associations
+sh ntp status
+show clock
+~~~
+
+
+&nbsp;
+---
+&nbsp;
+
+
+### 1. Turn On ElasticSearch
+~~~
+!@IR-ElasticSys
+systemctl start elasticsearch
+~~~
+
+Verification
+~~~
+systemctl status elasticsearch
+ss -ulnp | grep 2055
+~~~
+
+- Elastic Search MUST be running
+- Filebeat MUST be listening on port 2055 for netflow traffic
+
+
+<br>
+<br>
+
+
+### 2. Access ElasticSearch GUI
+
+http://208.8.8.133:5601
+- Username: admin
+- Password: C1sc0123
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+## Network Monitoring: Syslogs
+
+### Log Severity Levels
+
+| Level | Severity      | Description                       |
+| ---   | ---           | ---                               |
+| 0     | Emergency     | System is unusable                |
+| 1     | Alert         | Immediate action required         |
+| 2     | Critical      | Critical conditions               | 
+| 3     | Error         | Error conditions                  | 
+| 4     | Warning       | Warning conditions                |
+| 5     | Notice        | Normal but significant conditions |
+| 6     | Informational | Informational messages            | 
+| 7     | Debug         | Debugging messages                |
+
+
+<br>
+<br>
+
+---
+&nbsp;
+
+
+# Netflow
+
+### Configure NetFlow on Cisco
+~~~
+!@R1
+conf t
+ no flow record FLOW_RECORD
+ flow record FLOW_RECORD                   !- Collect Specific Packet Info
+  match ipv4 source address
+  match ipv4 destination address
+  match transport source-port
+  match transport destination-port
+  match ipv4 protocol
+  match ipv4 version
+  match interface input
+  match interface output
+  collect counter bytes
+  collect counter packets
+  collect transport tcp flags
+  collect flow direction
+  collect timestamp absolute first
+  collect timestamp absolute last
+  !
+  collect ipv4 tos
+  collect ipv4 ttl
+  collect routing next-hop address ipv4
+  collect application name
+  collect routing source as
+  collect routing destination as
+ !
+ no flow exporter FLOW_EXPORTER
+ flow exporter FLOW_EXPORTER               !- Specify Where to send Flows (IR-ElasticSys via VMNet2)
+  destination 192.168.102.133
+  transport udp 2055
+  template data timeout 60                 !- Required
+  option interface-table timeout 60        !- Required
+  option exporter-stats timeout 60         !- Required
+ !
+ no flow monitor FLOW_MONITOR
+ flow monitor FLOW_MONITOR                 !- Combine EXPORTER & RECORD Info
+  exporter FLOW_EXPORTER
+  record FLOW_RECORD
+ !
+ interface GigabitEthernet1
+  ip flow monitor FLOW_MONITOR input       !- CSR will Monitor Packets Going through VMNet1 (NAT)
+  ip flow monitor FLOW_MONITOR output
+  end
+~~~
+
+
+<br>
+<br>
+
+
+### Generate Packets to be converted to Flows
+
+Telnet OR SSH via 208.8.8.11
+ - Username: admin
+ - Password: pass
+
+~~~
+!@R1
+telnet www.rivanit.com  2000  /ipv4
+telnet www.rivanit.com  5060  /ipv4
+telnet www.cisco.com  53  /ipv4
+telnet www.neu.edu.ph  80  /ipv4
+telnet www.neu.edu.ph  443  /ipv4
+~~~
+
+
+<br>
+<br>
+
+
+### Ex. NTOPNG
+
+~~~
+!@R2
+config t
+ flow record NETFLOW-RECORD
+  match ipv4 source address
+  match ipv4 destination address
+  match transport source-port
+  match transport destination-port
+  collect counter bytes
+  collect counter packets
+ flow exporter NETFLOW-EXPORTER
+  destination 192.168.103.1
+  transport udp 2055
+  export-protocol netflow-v9
+ flow monitor NETFLOW-MONITOR
+  record NETFLOW-RECORD
+  exporter NETFLOW-EXPORTER
+ int g3
+  ip flow monitor NETFLOW-MONITOR input
+  ip flow monitor NETFLOW-MONITOR output
+  end
+~~~
+
+
+<br>
+<br>
+
+---
+&nbsp;
